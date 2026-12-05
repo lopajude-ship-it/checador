@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checador de campo</title>
+<meta name="description" content="Checador de campo · El Castillo de Tequila">
+<meta name="theme-color" content="#11608B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Checador">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root{--azul:#11608B;--nar:#E5610C;--gris:#5d6873;--fondo:#f3f6f8}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1b2530}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--fondo)}
+  #carga{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#fff;z-index:5;transition:opacity .3s}
+  #carga img{width:120px;height:auto}
+  #carga p{margin:0;color:var(--gris);font-size:15px}
+  #carga.listo{opacity:0;pointer-events:none}
+  .aviso{max-width:320px;text-align:center;color:#7a1d15;background:#fbe9e7;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.4}
+  .aviso button{margin-top:10px;background:var(--azul);color:#fff;border:0;border-radius:10px;padding:10px 18px;font:inherit;font-weight:700}
+  #barra{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:10;background:#fff;border-radius:16px;
+    box-shadow:0 6px 28px rgba(0,0,0,.25);padding:12px;display:flex;gap:12px;align-items:center;border-top:4px solid var(--nar)}
+  #barra[hidden]{display:none}
+  #barra img{width:44px;height:44px;border-radius:10px;flex:0 0 44px}
+  #barra div{flex:1;font-size:13px;color:var(--gris);line-height:1.35}
+  #barra b{display:block;color:var(--azul);font-size:15px}
+  #barra .si{background:var(--azul);color:#fff;border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:700;font-size:15px}
+  #barra .no{background:none;border:0;color:var(--gris);font-size:22px;line-height:1;padding:4px 6px}
+</style>
+</head>
+<body>
+<div id="carga"><img src="logo.png" alt="El Castillo de Tequila"><p id="carga-txt">Cargando checador…</p></div>
+<iframe id="app" title="Checador de campo" allow="geolocation; camera; clipboard-write"></iframe>
+
+<div id="barra" hidden role="dialog" aria-label="Instalar el checador">
+  <img src="icono-192.png" alt="">
+  <div><b>Instala el checador</b><span id="barra-txt">Para abrirlo rápido desde tu pantalla de inicio.</span></div>
+  <button class="si" id="btn-instalar" type="button">Instalar</button>
+  <button class="no" id="btn-cerrar" type="button" aria-label="Cerrar">×</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ===== Dirección del checador (la URL /exec de la implementación de Apps Script) =====
+  var URL_CHECADOR = 'https://script.google.com/macros/s/AKfycbzLJ1F1RiLDh-xDhd_W6JfkwUOsZI68qusFunhLG8DsYD4jclhUBzGx58F7QPYc7r9j/exec';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $('app');
+
+  // Carga el checador dentro de esta página (pasa ?p=admin si se abre así)
+  var params = new URLSearchParams(location.search);
+  var destino = URL_CHECADOR + '?app=1' + (params.get('p') === 'admin' ? '&p=admin' : '');
+  app.addEventListener('load', function () { $('carga').classList.add('listo'); });
+  app.src = destino;
+  setTimeout(function () {
+    if ($('carga').classList.contains('listo')) return;
+    var txt = navigator.onLine === false ? 'No hay señal de internet. Conéctate y vuelve a intentar.' : 'Está tardando en cargar.';
+    var a = document.createElement('div'); a.className = 'aviso'; a.textContent = txt;
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Reintentar';
+    b.onclick = function () { location.reload(); };
+    a.appendChild(document.createElement('br')); a.appendChild(b);
+    $('carga-txt').replaceWith(a);
+  }, 20000);
+
+  // Service worker: hace que Android permita instalarla
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+
+  // ===== Botón de instalar =====
+  var instalada = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var ua = navigator.userAgent || '';
+  var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var safari = ios && !/CriOS|FxiOS|EdgiOS|GSA/i.test(ua);
+  var evento = null;
+
+  function cerradoReciente() {
+    try { return Date.now() - Number(localStorage.getItem('barra_cerrada') || 0) < 3 * 24 * 3600 * 1000; } catch (e) { return false; }
+  }
+  function mostrarBarra(texto, boton) {
+    if (instalada || cerradoReciente()) return;
+    if (texto) $('barra-txt').textContent = texto;
+    $('btn-instalar').textContent = boton || 'Instalar';
+    $('barra').hidden = false;
+  }
+  $('btn-cerrar').addEventListener('click', function () {
+    $('barra').hidden = true;
+    try { localStorage.setItem('barra_cerrada', String(Date.now())); } catch (e) {}
+  });
+
+  // Android / Chrome: aviso nativo de instalación
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); evento = e; mostrarBarra();
+  });
+  window.addEventListener('appinstalled', function () { $('barra').hidden = true; instalada = true; });
+
+  $('btn-instalar').addEventListener('click', function () {
+    if (evento) {
+      evento.prompt();
+      evento.userChoice.then(function () { evento = null; $('barra').hidden = true; });
+      return;
+    }
+    if (ios && !safari) { alert('En iPhone se instala desde Safari:\n\n1. Copia esta dirección y ábrela en Safari.\n2. Toca Compartir (cuadro con flecha).\n3. Toca "Agregar a inicio" y luego "Agregar".'); return; }
+    if (ios) { alert('Para instalar en iPhone:\n\n1. Toca el botón Compartir (cuadro con flecha hacia arriba).\n2. Desliza y toca "Agregar a inicio".\n3. Toca "Agregar".'); return; }
+    alert('Para instalar:\n\n1. Toca los tres puntos ⋮ de Chrome (arriba a la derecha).\n2. Toca "Instalar app" o "Agregar a la pantalla principal".\n3. Confirma.\n\nSi dice que se agregó pero no ves el icono (Xiaomi, Redmi, Huawei, Oppo): Ajustes › Aplicaciones › Chrome › Permisos › Accesos directos en pantalla de inicio › Permitir.');
+  });
+
+  // iPhone no tiene aviso automático: se muestra la barra con instrucciones
+  if (ios && !instalada) setTimeout(function () { mostrarBarra(safari ? 'Toca Compartir y luego "Agregar a inicio".' : 'En iPhone, ábrela en Safari para instalarla.', 'Cómo'); }, 2500);
+  // Android sin aviso automático después de unos segundos: mostrar instrucciones
+  if (!ios && !instalada) setTimeout(function () { if (!evento) mostrarBarra('Toca aquí para ver cómo agregarla a tu pantalla de inicio.', 'Cómo'); }, 8000);
+})();
+</script>
+</body>
+</html>

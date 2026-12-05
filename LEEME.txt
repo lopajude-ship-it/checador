@@ -1,0 +1,19 @@
+CHECADOR DE CAMPO - VERSIÓN INSTALABLE (para subir a GitHub Pages)
+
+1. Entra a https://github.com y crea una cuenta (gratis) o inicia sesión.
+2. Arriba a la derecha: "+" > "New repository".
+   - Repository name: checador
+   - Marca "Public" y da clic en "Create repository".
+3. En el repositorio nuevo da clic en "uploading an existing file"
+   (o "Add file" > "Upload files") y arrastra TODOS los archivos de esta carpeta
+   (index.html, manifest.webmanifest, sw.js y las imágenes .png). Da clic en "Commit changes".
+4. Ve a "Settings" > "Pages". En "Branch" elige "main" y "/ (root)" y da clic en "Save".
+5. Espera 1 o 2 minutos. La dirección será:  https://TU-USUARIO.github.io/checador/
+6. Abre esa dirección en el celular:
+   - Android (Chrome): aparece "Instalar" abajo. Tócalo y confirma.
+   - iPhone (Safari): Compartir > "Agregar a inicio" > "Agregar".
+7. Pega esa dirección en Código.gs, en la línea  var URL_INSTALABLE = '';
+   y publica una nueva versión: así el botón "Instalar en este teléfono" del checador
+   manda a los trabajadores a esta versión.
+
+Si algún día cambias la URL /exec del checador, cámbiala en index.html (línea URL_CHECADOR).
